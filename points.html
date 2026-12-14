@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>逃跑抄手 · 积分接龙</title>
+  <link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+  <!-- 登录遮罩 -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <h2>逃跑抄手 · 积分接龙</h2>
+      <p class="login-sub">请输入密码进入</p>
+      <input type="password" id="loginPwd" placeholder="请输入密码" autocomplete="off">
+      <button class="login-btn" id="loginBtn">进入系统</button>
+      <div class="login-error" id="loginError"></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <header class="header">
+      <img src="logo.png" alt="逃跑抄手" class="store-logo">
+      <h1>逃跑抄手 · 积分接龙</h1>
+      <p class="subtitle">积分排名实时更新 · 提交即生效</p>
+    </header>
+
+    <div class="offline-banner" id="offlineBanner" style="display:none;">网络异常，无法加载最新数据</div>
+
+    <!-- 工具栏：姓名 / 月份 / 刷新 -->
+    <div class="points-toolbar">
+      <select class="points-select" id="selfNameSelect"><option value="">选择姓名</option></select>
+      <select class="points-select" id="monthSelect"></select>
+      <button class="points-refresh" id="refreshBtn" title="刷新">↻</button>
+    </div>
+
+    <!-- 我的积分 -->
+    <div class="points-self" id="pointsSelf"></div>
+
+    <!-- 排名榜 -->
+    <div class="section">
+      <h3 class="section-title">积分排行榜</h3>
+      <div class="leaderboard" id="leaderboard"></div>
+    </div>
+
+    <!-- 明细 -->
+    <div class="section">
+      <h3 class="section-title">本月明细</h3>
+      <div class="points-detail" id="pointsDetail"></div>
+    </div>
+
+    <!-- 规则说明 -->
+    <div class="section">
+      <h3 class="section-title">积分规则</h3>
+      <div class="points-rules" id="pointsRules"></div>
+    </div>
+  </div>
+
+  <button class="fab" id="fabAdd" title="登记积分">+</button>
+
+  <!-- 登记弹窗 -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header"><h3 id="modalTitle">登记积分</h3><button class="modal-close" id="modalClose">&times;</button></div>
+      <div class="modal-body">
+        <div class="mode-tabs" id="typeTabs">
+          <button class="mode-tab active" data-type="deduct">扣分</button>
+          <button class="mode-tab" data-type="bonus">加分</button>
+        </div>
+        <div class="form-group"><label>员工 <span class="required">*</span></label><select class="form-input" id="empSelect"></select></div>
+        <div class="form-group"><label>事项 <span class="required">*</span></label><select class="form-input" id="ruleSelect"></select></div>
+        <div class="form-group" id="scoreGroup" style="display:none;"><label>评分（0~5 分）</label><input type="number" class="form-input" id="scoreInput" min="0" max="5" step="0.5" placeholder="请输入 0~5 分"></div>
+        <div class="form-group"><label>事件说明 <span class="required">*</span></label><input type="text" class="form-input" id="descInput" placeholder="如：漏放筷子"></div>
+        <div class="form-group"><label>日期</label><input type="date" class="form-input" id="dateInput"></div>
+        <button class="btn-submit type-save" id="btnSubmit">确认登记</button>
+        <div class="modal-error" id="modalError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 撤销弹窗 -->
+  <div class="modal-overlay" id="revokeOverlay">
+    <div class="modal">
+      <div class="modal-header"><h3>撤销记录</h3><button class="modal-close" id="revokeCancel">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label>撤销原因 <span class="required">*</span></label><textarea class="form-textarea" id="revokeReason" rows="3" placeholder="请填写撤销原因"></textarea></div>
+        <button class="btn-submit type-out" id="revokeConfirm">确认撤销</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <nav class="bottom-nav">
+    <a href="./" class="nav-item"><span class="nav-icon">📦</span><span class="nav-label">库存管理</span></a>
+    <a href="points.html" class="nav-item active"><span class="nav-icon">🏆</span><span class="nav-label">积分接龙</span></a>
+  </nav>
+
+  <script src="supabase-client.js"></script>
+  <script src="points-core.js"></script>
+  <script src="points.js"></script>
+</body>
+</html>
