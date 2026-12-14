@@ -1169,3 +1169,50 @@ select.form-input {
   color: var(--text-secondary);
   line-height: 1.7;
 }
+
+/* 登记入口(加分/扣分两个按钮) */
+.points-actions {
+  display: flex;
+  gap: 10px;
+  margin: 0 16px 14px;
+}
+.btn-add {
+  flex: 1;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.btn-add:active { opacity: 0.85; }
+.btn-add.bonus { background: var(--success); }
+.btn-add.deduct { background: var(--danger); }
+
+/* 编辑历史 */
+.d-edits {
+  margin-top: 8px;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+.d-edit-item {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 3px 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.d-edit-tag {
+  flex-shrink: 0;
+  background: #eef2ff;
+  color: #4338ca;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.d-edit-body { flex: 1; min-width: 0; }
+.d-edit-meta { color: #9ca3af; font-size: 11px; }

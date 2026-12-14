@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>逃跑抄手 · 积分接龙</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <!-- 登录遮罩 -->
@@ -37,6 +37,12 @@
     <!-- 我的积分 -->
     <div class="points-self" id="pointsSelf"></div>
 
+    <!-- 登记入口 -->
+    <div class="points-actions">
+      <button class="btn-add bonus" id="btnAddBonus">＋加分登记</button>
+      <button class="btn-add deduct" id="btnAddDeduct">－扣分登记</button>
+    </div>
+
     <!-- 排名榜 -->
     <div class="section">
       <h3 class="section-title">积分排行榜</h3>
@@ -55,8 +61,6 @@
       <div class="points-rules" id="pointsRules"></div>
     </div>
   </div>
-
-  <button class="fab" id="fabAdd" title="登记积分">+</button>
 
   <!-- 登记弹窗 -->
   <div class="modal-overlay" id="modalOverlay">
@@ -98,6 +102,6 @@
 
   <script src="supabase-client.js"></script>
   <script src="points-core.js"></script>
-  <script src="points.js"></script>
+  <script src="points.js?v=2"></script>
 </body>
 </html>

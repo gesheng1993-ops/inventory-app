@@ -11,7 +11,8 @@ var state = {
   selectedMonth: PC.beijingMonth(),
   currentType: 'deduct',
   pendingKey: null,   // 当前提交幂等键(重试复用)
-  revokeId: null
+  revokeId: null,
+  editingId: null     // 正在编辑的事件 id
 };
 
 var el = {
@@ -19,7 +20,7 @@ var el = {
   offlineBanner: $('#offlineBanner'),
   leaderboard: $('#leaderboard'), pointsSelf: $('#pointsSelf'),
   pointsDetail: $('#pointsDetail'), pointsRules: $('#pointsRules'),
-  fabAdd: $('#fabAdd'),
+  btnAddBonus: $('#btnAddBonus'), btnAddDeduct: $('#btnAddDeduct'),
   modalOverlay: $('#modalOverlay'), modalClose: $('#modalClose'), modalTitle: $('#modalTitle'),
   typeTabs: $('#typeTabs'), empSelect: $('#empSelect'), ruleSelect: $('#ruleSelect'),
   scoreGroup: $('#scoreGroup'), scoreInput: $('#scoreInput'),
@@ -132,6 +133,27 @@ function renderLeaderboard() {
   el.leaderboard.innerHTML = html;
 }
 
+function editHistoryHtml(e) {
+  var log = Array.isArray(e.edit_log) ? e.edit_log : [];
+  if (!log.length) return '';
+  return '<div class="d-edits">' + log.map(function (item, i) {
+    var before = item.before || {};
+    var after = item.after || {};
+    var changes = [];
+    if (before.employee_name !== after.employee_name) changes.push('员工 ' + (before.employee_name || '') + '→' + (after.employee_name || ''));
+    if (before.rule_name !== after.rule_name) changes.push('事项 ' + (before.rule_name || '') + '→' + (after.rule_name || ''));
+    if (Number(before.score) !== Number(after.score)) changes.push('分值 ' + before.score + '→' + after.score);
+    if (before.occurrence_date !== after.occurrence_date) changes.push('日期 ' + (before.occurrence_date || '') + '→' + (after.occurrence_date || ''));
+    if (before.description !== after.description) changes.push('说明已修改');
+    var time = (item.edited_at || '').slice(0, 16).replace('T', ' ');
+    return '<div class="d-edit-item">' +
+      '<span class="d-edit-tag">改' + (log.length > 1 ? (i + 1) : '') + '</span>' +
+      '<span class="d-edit-body">' + escHtml(changes.join('；') || '内容已更新') + '</span>' +
+      '<span class="d-edit-meta">' + (item.operator ? escHtml(item.operator) + ' · ' : '') + escHtml(time) + '</span>' +
+    '</div>';
+  }).join('') + '</div>';
+}
+
 function renderDetail() {
   var list = state.events.filter(function (e) { return e.month === state.selectedMonth; })
     .sort(function (a, b) { return a.occurrence_date < b.occurrence_date ? 1 : (a.occurrence_date > b.occurrence_date ? -1 : (a.id < b.id ? 1 : -1)); });
@@ -153,15 +175,18 @@ function renderDetail() {
       '<div class="d-actions">' +
         (revoked
           ? '<button class="d-btn" data-act="restore">恢复</button>'
-          : '<button class="d-btn d-btn-danger" data-act="revoke">撤销</button>') +
+          : '<button class="d-btn" data-act="edit">编辑</button><button class="d-btn d-btn-danger" data-act="revoke">撤销</button>') +
       '</div>' +
+      editHistoryHtml(e) +
     '</div>';
   }).join('');
   el.pointsDetail.querySelectorAll('.d-btn').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
       var id = parseInt(btn.closest('.d-item').dataset.id, 10);
-      if (btn.dataset.act === 'revoke') openRevoke(id); else restoreEvent(id);
+      if (btn.dataset.act === 'revoke') openRevoke(id);
+      else if (btn.dataset.act === 'restore') restoreEvent(id);
+      else if (btn.dataset.act === 'edit') openEdit(id);
     });
   });
 }
@@ -179,13 +204,34 @@ function renderRules() {
 }
 
 // ==================== 登记表单 ====================
-function openForm() {
-  state.currentType = 'deduct'; state.pendingKey = null;
+function openForm(type) {
+  state.currentType = type === 'bonus' ? 'bonus' : 'deduct';
+  state.pendingKey = null; state.editingId = null;
   el.modalTitle.textContent = '登记积分'; el.modalError.textContent = '';
-  renderEmpSelect(); setType('deduct');
-  el.dateInput.value = PC.beijingDateStr(); el.descInput.value = '';
+  renderEmpSelect(); setType(state.currentType);
+  el.dateInput.value = PC.beijingDateStr(); el.descInput.value = ''; el.scoreInput.value = '';
+  el.btnSubmit.textContent = '确认登记';
   el.modalOverlay.classList.add('active');
   setTimeout(function () { el.descInput.focus(); }, 200);
+}
+function openEdit(id) {
+  var ev = null;
+  for (var i = 0; i < state.events.length; i++) if (state.events[i].id === id) { ev = state.events[i]; break; }
+  if (!ev) return;
+  var rule = PC.ruleByKey(ev.rule_key);
+  state.editingId = id; state.pendingKey = null;
+  el.modalTitle.textContent = '编辑积分'; el.modalError.textContent = '';
+  renderEmpSelect();
+  state.currentType = (rule && rule.type) || (Number(ev.score) > 0 ? 'bonus' : 'deduct');
+  setType(state.currentType);
+  el.empSelect.value = ev.employee_name;
+  el.ruleSelect.value = ev.rule_key;
+  updateScoreGroup();
+  if (rule && rule.variable) el.scoreInput.value = ev.score;
+  el.descInput.value = ev.description || '';
+  el.dateInput.value = ev.occurrence_date || PC.beijingDateStr();
+  el.btnSubmit.textContent = '保存修改';
+  el.modalOverlay.classList.add('active');
 }
 function closeForm() { el.modalOverlay.classList.remove('active'); }
 function setType(type) {
@@ -219,6 +265,7 @@ function isDuplicateKey(err) {
 }
 
 async function submitEvent() {
+  if (state.editingId) { await submitEdit(); return; }
   var name = el.empSelect.value;
   var rule = PC.ruleByKey(el.ruleSelect.value);
   var desc = el.descInput.value.trim();
@@ -273,6 +320,70 @@ async function submitEvent() {
     el.modalError.textContent = err.message; showToast(err.message, 'error');
   } finally {
     el.btnSubmit.disabled = false; el.btnSubmit.textContent = '确认登记';
+  }
+}
+
+async function submitEdit() {
+  var name = el.empSelect.value;
+  var rule = PC.ruleByKey(el.ruleSelect.value);
+  var desc = el.descInput.value.trim();
+  var date = el.dateInput.value || PC.beijingDateStr();
+  var score;
+  if (!name) { el.modalError.textContent = '请选择姓名'; return; }
+  if (!desc) { el.modalError.textContent = '请填写事件说明'; return; }
+  if (rule && rule.variable) {
+    score = parseFloat(el.scoreInput.value);
+    if (isNaN(score) || score < 0 || score > 5) { el.modalError.textContent = '店长评分需为 0~5 分'; return; }
+  } else {
+    score = rule ? rule.score : 0;
+  }
+  var old = null;
+  for (var i = 0; i < state.events.length; i++) if (state.events[i].id === state.editingId) { old = state.events[i]; break; }
+  if (!old) { el.modalError.textContent = '记录不存在'; return; }
+
+  var month = PC.monthOf(date);
+  var emp = state.employees.find(function (e) { return e.name === name; });
+  var after = {
+    employee_name: name,
+    store: (emp && emp.store) || '总店',
+    occurrence_date: date,
+    month: month,
+    rule_key: rule.key,
+    rule_name: rule.name,
+    score: score,
+    description: desc,
+    red_line: !!rule.redLine
+  };
+  var before = {
+    employee_name: old.employee_name,
+    occurrence_date: old.occurrence_date,
+    month: old.month,
+    rule_key: old.rule_key,
+    rule_name: old.rule_name,
+    score: old.score,
+    description: old.description,
+    red_line: old.red_line
+  };
+  var editLog = Array.isArray(old.edit_log) ? old.edit_log : [];
+  editLog = editLog.concat([{
+    edited_at: new Date().toISOString(),
+    operator: state.selectedName || '',
+    before: before,
+    after: after
+  }]);
+
+  el.btnSubmit.disabled = true; el.btnSubmit.textContent = '保存中...';
+  try {
+    await api('/points_events?id=eq.' + state.editingId, {
+      method: 'PATCH',
+      body: Object.assign({}, after, { edit_log: editLog })
+    });
+    showToast('已保存', 'success');
+    closeForm(); await refresh();
+  } catch (err) {
+    el.modalError.textContent = err.message; showToast(err.message, 'error');
+  } finally {
+    el.btnSubmit.disabled = false; el.btnSubmit.textContent = '保存修改';
   }
 }
 
@@ -335,7 +446,8 @@ el.selfNameSelect.addEventListener('change', function () {
 });
 el.monthSelect.addEventListener('change', function () { state.selectedMonth = el.monthSelect.value; renderSelf(); renderLeaderboard(); renderDetail(); });
 el.refreshBtn.addEventListener('click', refresh);
-el.fabAdd.addEventListener('click', openForm);
+el.btnAddBonus.addEventListener('click', function () { openForm('bonus'); });
+el.btnAddDeduct.addEventListener('click', function () { openForm('deduct'); });
 el.modalClose.addEventListener('click', closeForm);
 el.modalOverlay.addEventListener('click', function (e) { if (e.target === el.modalOverlay) closeForm(); });
 el.typeTabs.addEventListener('click', function (e) {
